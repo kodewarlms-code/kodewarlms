@@ -8,7 +8,7 @@ export default function StudentPageTitle({
 
   return (
     <h1
-      className={`${className} font-display text-[36px] font-bold leading-[1.02] tracking-tight text-[#0b1c3a] sm:text-[44px]`}
+      className={`${className} font-display text-[clamp(1.875rem,8vw,2.25rem)] font-bold leading-[1.02] tracking-tight text-[#0b1c3a] sm:text-[44px]`}
     >
       {prefix}
       <span className="relative inline-block bg-gradient-to-r from-[#3b91f5] to-[#1668d6] bg-clip-text text-transparent">

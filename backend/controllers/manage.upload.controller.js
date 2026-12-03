@@ -4,6 +4,7 @@ import {
   createB2DownloadUrl,
   uploadMediaToB2,
 } from "../services/b2Storage.service.js";
+import { extractLastGifFrame } from "../services/imageProcessing.service.js";
 import { compressVideo } from "../services/videoCompression.service.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -26,7 +27,7 @@ export const uploadMediaHandler = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Choose a file to upload.");
   }
 
-  let compressedPath;
+  let processedPath;
   try {
     const detectedType = await fileTypeFromFile(req.file.path);
     const extensionMap =
@@ -45,9 +46,16 @@ export const uploadMediaHandler = asyncHandler(async (req, res) => {
     let contentType = detectedType.mime;
     let size = req.file.size;
 
-    if (req.params.kind === "video") {
+    if (req.params.kind === "image" && detectedType.mime === "image/gif") {
+      const staticImage = await extractLastGifFrame(req.file.path);
+      processedPath = staticImage.path;
+      uploadPath = staticImage.path;
+      extension = "png";
+      contentType = "image/png";
+      size = staticImage.size;
+    } else if (req.params.kind === "video") {
       const compressed = await compressVideo(req.file.path);
-      compressedPath = compressed.path;
+      processedPath = compressed.path;
 
       if (compressed.size < req.file.size) {
         uploadPath = compressed.path;
@@ -77,7 +85,7 @@ export const uploadMediaHandler = asyncHandler(async (req, res) => {
           ...(req.params.kind === "video"
             ? {
                 originalSize: req.file.size,
-                compressed: uploadPath === compressedPath,
+                compressed: uploadPath === processedPath,
               }
             : {}),
         },
@@ -85,7 +93,7 @@ export const uploadMediaHandler = asyncHandler(async (req, res) => {
     });
   } finally {
     const temporaryFiles = new Set(
-      [req.file.path, compressedPath].filter(Boolean)
+      [req.file.path, processedPath].filter(Boolean)
     );
     for (const filePath of temporaryFiles) {
       try {

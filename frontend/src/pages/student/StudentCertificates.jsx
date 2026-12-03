@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Award,
@@ -27,6 +27,7 @@ import {
   getMyCertificatesRequest,
 } from "../../services/certificates.js";
 import { formatDate } from "../../utils/roles.js";
+import SearchField from "../../components/ui/SearchField.jsx";
 
 export default function StudentCertificates() {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export default function StudentCertificates() {
   const [error, setError] = useState("");
   const [downloadingId, setDownloadingId] = useState(null);
   const [copiedCode, setCopiedCode] = useState("");
+  const [query, setQuery] = useState("");
 
   async function downloadCertificate(certificate) {
     setDownloadingId(certificate.id);
@@ -106,6 +108,22 @@ export default function StudentCertificates() {
     };
   }, []);
 
+  const filteredCertificates = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return certificates || [];
+
+    return (certificates || []).filter((certificate) =>
+      [
+        certificate.course?.title,
+        certificate.course?.category,
+        certificate.course?.level,
+        certificate.code,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(normalizedQuery))
+    );
+  }, [certificates, query]);
+
   return (
     <DashboardLayout
       title="Certificates"
@@ -121,6 +139,13 @@ export default function StudentCertificates() {
         light
         largeTitle
         titleAccent="cates"
+      />
+
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        label="Search certificates"
+        placeholder="Search certificates or course names..."
       />
 
       {error ? (
@@ -158,8 +183,9 @@ export default function StudentCertificates() {
             />
           </div>
 
-          <div className="space-y-4">
-            {certificates.map((certificate) => (
+          {filteredCertificates.length ? (
+            <div className="space-y-4">
+            {filteredCertificates.map((certificate) => (
               <CertificateCard
                 key={certificate.id}
                 certificate={certificate}
@@ -169,7 +195,15 @@ export default function StudentCertificates() {
                 copied={copiedCode === certificate.code}
               />
             ))}
-          </div>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Award}
+              title="No certificates match your search"
+              description="Try another course name or certificate code."
+              light
+            />
+          )}
 
           <div className="flex items-start gap-3 rounded-xl border border-[#d6e0ed] bg-white p-4 text-xs leading-5 text-[#526782] shadow-sm">
             <ShieldCheck
@@ -187,8 +221,12 @@ export default function StudentCertificates() {
       ) : (
         <EmptyState
           icon={Award}
-          title="No certificates yet"
-          description="Finish every lesson, pass every published assessment and submit every published assignment in a course. The certificate is issued automatically when the server confirms the course is complete."
+          title={query ? "No certificates match your search" : "No certificates yet"}
+          description={
+            query
+              ? "Try another course name or certificate code."
+              : "Finish every lesson, pass every published assessment and submit every published assignment in a course. The certificate is issued automatically when the server confirms the course is complete."
+          }
           light
           action={
             <Link

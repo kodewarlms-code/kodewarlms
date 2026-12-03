@@ -249,10 +249,10 @@ export default function StudentAssessments() {
           light
           action={
             <Link
-              to="/student/courses"
+              to="/student/catalogue"
               className={buttonClasses({ variant: "secondary", size: "sm", light: true })}
             >
-              Browse my courses
+              All Courses
             </Link>
           }
         />
