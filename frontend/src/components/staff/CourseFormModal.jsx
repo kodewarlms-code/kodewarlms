@@ -206,6 +206,9 @@ export default function CourseFormModal({ open, course, onClose, onSaved }) {
               onError={setError}
               onUploadingChange={setUploadingMedia}
             />
+            <p className="text-[11px] text-mist-500">
+              Animated GIF thumbnails are saved as a static image.
+            </p>
           </div>
           <Input
             label="Slug"

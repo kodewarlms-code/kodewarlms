@@ -38,82 +38,90 @@ export default function DashboardLayout({
     student || light || admin || trainer
       ? "lg:pl-[220px]"
       : "lg:pl-[264px]";
-  const keepStudentBackground = student && title === "Overview";
+  const studentOverview = student && title === "Overview";
 
   return (
-    <div
-      className={`dashboard-shell min-w-0 w-full max-w-full overflow-x-clip ${
-        student
-          ? `student-font-poppins ${
-              keepStudentBackground ? "student-image-background " : ""
-            }`
-          : ""
-      }${
-        light || lightStaffWorkspace
-          ? "min-h-screen overflow-x-clip bg-[#f3f7fd]"
-          : "app-canvas min-h-screen overflow-x-clip"
-      }`}
-    >
-      <Sidebar
-        navItems={navItems}
-        variant={variant}
-        student={student}
-        admin={admin}
-        trainer={trainer}
-      />
-
-      <MobileNav
-        open={mobileNavOpen}
-        onClose={closeMobileNav}
-        navItems={navItems}
-        student={student}
-        admin={admin}
-        trainer={trainer}
-      />
-
+    <>
+      {studentOverview ? (
+        <link
+          rel="preload"
+          as="image"
+          href="/login-background.webp"
+          fetchPriority="high"
+        />
+      ) : null}
       <div
-        className={`min-w-0 w-full max-w-full overflow-x-clip ${sidebarPadding} ${
-          lightStaffWorkspace ? "staff-workspace" : ""
+        className={`dashboard-shell min-w-0 w-full max-w-full overflow-x-clip ${
+          student
+            ? `student-font-poppins ${studentOverview ? "student-image-background " : ""}`
+            : ""
+        }${
+          light || lightStaffWorkspace
+            ? "min-h-screen overflow-x-clip bg-[#f3f7fd]"
+            : "app-canvas min-h-screen overflow-x-clip"
         }`}
       >
-        <Topbar
-          title={title}
-          subtitle={subtitle}
-          onMenuClick={() => setMobileNavOpen(true)}
-          variant={
-            lightStaffWorkspace || light || contentVariant === "light"
-              ? "light"
-              : variant
-          }
-          searchValue={searchValue}
-          onSearchChange={onSearchChange}
-          showHome={showHome}
-          showRole={showRole}
+        <Sidebar
+          navItems={navItems}
+          variant={variant}
+          student={student}
+          admin={admin}
+          trainer={trainer}
+        />
+
+        <MobileNav
+          open={mobileNavOpen}
+          onClose={closeMobileNav}
+          navItems={navItems}
+          student={student}
+          admin={admin}
+          trainer={trainer}
         />
 
         <div
-          className={
-            lightStaffWorkspace || (!light && lightContent)
-              ? "min-h-[calc(100vh-4rem)] bg-[#f3f7fd]"
-              : undefined
-          }
+          className={`min-w-0 w-full max-w-full overflow-x-clip ${sidebarPadding} ${
+            lightStaffWorkspace ? "staff-workspace" : ""
+          }`}
         >
-          <main
+          <Topbar
+            title={title}
+            subtitle={subtitle}
+            onMenuClick={() => setMobileNavOpen(true)}
+            variant={
+              lightStaffWorkspace || light || contentVariant === "light"
+                ? "light"
+                : variant
+            }
+            searchValue={searchValue}
+            onSearchChange={onSearchChange}
+            showHome={showHome}
+            showRole={showRole}
+          />
+
+          <div
             className={
-              mainClassName ||
-              (lightStaffWorkspace
-                ? "mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-                : contentVariant === "light" && !light
-                ? "mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-                : light
-                  ? "mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-6 lg:py-6"
-                  : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8")
+              lightStaffWorkspace || (!light && lightContent)
+                ? "min-h-[calc(100vh-4rem)] bg-[#f3f7fd]"
+                : undefined
             }
           >
-            {children}
-          </main>
+            <main
+              className={
+                mainClassName ||
+                (lightStaffWorkspace
+                  ? "mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+                  : contentVariant === "light" && !light
+                  ? "mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+                  : light
+                    ? "mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-6 lg:py-6"
+                    : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8")
+              }
+            >
+              {children}
+            </main>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -52,6 +52,34 @@ const COURSE_PROGRESS_COUNTS = `
     WHERE cm.course_id = c.id AND s.user_id = ?) AS submittedAssignmentCount
 `;
 
+const COURSE_LAST_ACTIVITY_JOIN = `
+  LEFT JOIN (
+    SELECT activity.courseId, MAX(activity.activityAt) AS lastActivityAt
+      FROM (
+        SELECT cm.course_id AS courseId, lc.completed_at AS activityAt
+          FROM lesson_completions lc
+          JOIN lessons l ON l.id = lc.lesson_id
+          JOIN course_modules cm ON cm.id = l.module_id
+         WHERE lc.user_id = ?
+        UNION ALL
+        SELECT cm.course_id AS courseId,
+               COALESCE(at.submitted_at, at.started_at) AS activityAt
+          FROM assessment_attempts at
+          JOIN assessments a ON a.id = at.assessment_id
+          JOIN course_modules cm ON cm.id = a.module_id
+         WHERE at.user_id = ?
+        UNION ALL
+        SELECT cm.course_id AS courseId,
+               COALESCE(s.graded_at, s.updated_at, s.submitted_at) AS activityAt
+          FROM assignment_submissions s
+          JOIN assignments a ON a.id = s.assignment_id
+          JOIN course_modules cm ON cm.id = a.module_id
+         WHERE s.user_id = ?
+      ) activity
+     GROUP BY activity.courseId
+  ) studentActivity ON studentActivity.courseId = c.id
+`;
+
 function withProgressPercent(course) {
   const totalUnits =
     Number(course.lessonCount) +
@@ -210,6 +238,21 @@ export async function updateCourse(courseId, data) {
   return findCourseForManagement(courseId);
 }
 
+export async function replaceCourseThumbnailUrl(
+  courseId,
+  previousUrl,
+  thumbnailUrl
+) {
+  const [result] = await pool.execute(
+    `UPDATE courses
+        SET thumbnail_url = ?
+      WHERE id = ? AND thumbnail_url = ?`,
+    [thumbnailUrl, courseId, previousUrl]
+  );
+
+  return result.affectedRows === 1;
+}
+
 export async function setCoursePublished(courseId, isPublished) {
   await pool.execute(
     "UPDATE courses SET is_published = ? WHERE id = ?",
@@ -245,17 +288,27 @@ export async function listPublishedCoursesForStudent(userId) {
   return rows.map(withProgressPercent);
 }
 
-export async function listEnrolledCoursesForStudent(userId) {
+export async function listEnrolledCoursesForStudent(
+  userId,
+  { includeActivity = false } = {}
+) {
+  const activityColumn = includeActivity
+    ? `, studentActivity.lastActivityAt AS lastActivityAt,
+       ce.last_opened_at AS lastOpenedAt`
+    : "";
+  const activityJoin = includeActivity ? COURSE_LAST_ACTIVITY_JOIN : "";
+  const activityParams = includeActivity ? [userId, userId, userId] : [];
   const [rows] = await pool.execute(
     `SELECT ${COURSE_SUMMARY_COLUMNS},
             ${COURSE_COUNTS},
-            ${COURSE_PROGRESS_COUNTS},
+            ${COURSE_PROGRESS_COUNTS}${activityColumn},
             ce.enrolled_at AS enrolledAt
        FROM course_enrollments ce
        JOIN courses c ON c.id = ce.course_id
+       ${activityJoin}
       WHERE ce.user_id = ? AND c.is_published = 1
       ORDER BY ce.enrolled_at DESC, c.title`,
-    [userId, userId, userId, userId]
+    [userId, userId, userId, ...activityParams, userId]
   );
 
   return rows.map(withProgressPercent);
@@ -288,6 +341,17 @@ export async function findEnrolledCourseForStudent(courseId, userId) {
   );
 
   return rows[0] ? withProgressPercent(rows[0]) : null;
+}
+
+export async function markCourseOpened(courseId, userId) {
+  const [result] = await pool.execute(
+    `UPDATE course_enrollments
+        SET last_opened_at = CURRENT_TIMESTAMP(6)
+      WHERE course_id = ? AND user_id = ?`,
+    [courseId, userId]
+  );
+
+  return result.affectedRows === 1;
 }
 
 export async function createCourseEnrollment(courseId, userId) {

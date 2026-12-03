@@ -23,8 +23,6 @@ import { getMyCertificatesRequest } from "../../services/certificates.js";
 import CourseArtwork from "../../components/course/CourseArtwork.jsx";
 import { cn } from "../../utils/cn.js";
 
-const PLACEHOLDER_COURSE = null;
-
 function displayName(fullName) {
   const words = String(fullName || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "Learner";
@@ -322,73 +320,54 @@ function StatTile({ icon: Icon, value, label, to, accent }) {
   );
 }
 
-function LightSkeleton() {
-  return (
-    <div className="space-y-5" aria-label="Loading dashboard">
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_290px]">
-        <div className="h-[240px] animate-pulse rounded-2xl bg-white/70" />
-        <div className="h-[240px] animate-pulse rounded-2xl bg-white/70" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-[88px] animate-pulse rounded-2xl bg-white/70"
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function StudentDashboard() {
   const { user } = useAuth();
   const [courses, setCourses] = useState([]);
   const [progress, setProgress] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [certificates, setCertificates] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [query, setQuery] = useState("");
   const [activityDays, setActivityDays] = useState(7);
 
   useEffect(() => {
     let active = true;
 
+    const coursesRequest = getMyCoursesRequest()
+      .then((response) => {
+        if (active) setCourses(response.data.courses || []);
+      })
+      .finally(() => {
+        if (active) setCoursesLoading(false);
+      });
+    const progressRequest = getProgressRequest().then((response) => {
+      if (active) setProgress(response.data || null);
+    });
+    const assignmentsRequest = getAssignmentsRequest()
+      .then((response) => {
+        if (active) setAssignments(response.data.assignments || []);
+      })
+      .finally(() => {
+        if (active) setAssignmentsLoading(false);
+      });
+    const certificatesRequest = getMyCertificatesRequest().then((response) => {
+      if (active) setCertificates(response.data.certificates || []);
+    });
+
     Promise.allSettled([
-      getMyCoursesRequest(),
-      getProgressRequest(),
-      getAssignmentsRequest(),
-      getMyCertificatesRequest(),
+      coursesRequest,
+      progressRequest,
+      assignmentsRequest,
+      certificatesRequest,
     ]).then((results) => {
       if (!active) return;
 
-      const [coursesResult, progressResult, assignmentsResult, certificatesResult] =
-        results;
-
-      if (coursesResult.status === "fulfilled") {
-        setCourses(coursesResult.value.data.courses || []);
-      }
-
-      if (progressResult.status === "fulfilled") {
-        setProgress(progressResult.value.data || null);
-      }
-
-      if (assignmentsResult.status === "fulfilled") {
-        setAssignments(assignmentsResult.value.data.assignments || []);
-      }
-
-      if (certificatesResult.status === "fulfilled") {
-        setCertificates(certificatesResult.value.data.certificates || []);
-      }
-
       if (results.every((result) => result.status === "rejected")) {
         setLoadError("We could not load your workspace. Please refresh to try again.");
-      } else if (coursesResult.status === "rejected") {
+      } else if (results[0].status === "rejected") {
         setLoadError("Some of your learning data could not be loaded.");
       }
-
-      setLoading(false);
     });
 
     return () => {
@@ -404,37 +383,33 @@ export default function StudentDashboard() {
     return map;
   }, [progress]);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const recentCourses = useMemo(
+    () =>
+      [...courses].sort((first, second) => {
+        const activityTime = (course) => {
+          const value =
+            course.lastOpenedAt || course.lastActivityAt || course.enrolledAt;
+          const time = value ? new Date(value).getTime() : 0;
+          return Number.isNaN(time) ? 0 : time;
+        };
 
-  const visibleCourses = useMemo(() => {
-    if (!normalizedQuery) return courses;
-    return courses.filter((course) =>
-      [course.title, course.description, course.category, course.level]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(normalizedQuery))
-    );
-  }, [courses, normalizedQuery]);
+        return activityTime(second) - activityTime(first);
+      }),
+    [courses]
+  );
 
   const continueCourse = useMemo(() => {
-    const pool = normalizedQuery ? visibleCourses : courses;
-    if (!pool.length) return PLACEHOLDER_COURSE;
-
-    const inProgress = pool.find(
+    return (
+      recentCourses.find(
       (course) =>
         Number(course.progressPercent) > 0 &&
         Number(course.progressPercent) < 100
+      ) ||
+      recentCourses.find((course) => Number(course.progressPercent) < 100) ||
+      recentCourses[0] ||
+      null
     );
-
-    return (
-      inProgress ||
-      pool.find((course) => Number(course.progressPercent) < 100) ||
-      pool[0]
-    );
-  }, [courses, visibleCourses, normalizedQuery]);
-
-  const continueProgress = continueCourse
-    ? progressByCourse.get(continueCourse.id)
-    : null;
+  }, [recentCourses]);
 
   const overallProgress = useMemo(() => {
     if (!courses.length) return 0;
@@ -450,21 +425,14 @@ export default function StudentDashboard() {
     [assignments]
   );
 
-  const visibleAssignments = useMemo(() => {
-    const list = normalizedQuery
-      ? pendingAssignments.filter((assignment) =>
-          String(assignment.title || "")
-            .toLowerCase()
-            .includes(normalizedQuery)
-        )
-      : pendingAssignments;
-
-    return [...list].sort((a, b) => {
+  const visibleAssignments = useMemo(
+    () => [...pendingAssignments].sort((a, b) => {
       const first = a.dueAt ? new Date(a.dueAt).getTime() : Infinity;
       const second = b.dueAt ? new Date(b.dueAt).getTime() : Infinity;
       return first - second;
-    });
-  }, [pendingAssignments, normalizedQuery]);
+    }),
+    [pendingAssignments]
+  );
 
   const learningMinutes = useMemo(
     () =>
@@ -479,11 +447,7 @@ export default function StudentDashboard() {
     [courses]
   );
 
-  const courseProgress = Number(continueCourse?.progressPercent) || 0;
-  const nextLesson = continueProgress?.nextLesson;
-  const nextClass = nextClassSummary(continueCourse, nextLesson);
   const firstName = displayName(user.fullName);
-  const listQueryActive = Boolean(normalizedQuery);
 
   const stats = [
     {
@@ -534,12 +498,7 @@ export default function StudentDashboard() {
       subtitle="Your Kodewar learning workspace"
       navItems={getNavigation(user.role)}
       variant="light"
-      searchValue={query}
-      onSearchChange={setQuery}
     >
-      {loading ? <LightSkeleton /> : null}
-
-      {!loading ? (
         <div className="space-y-5">
           {loadError ? (
             <div
@@ -557,11 +516,17 @@ export default function StudentDashboard() {
                 className="pointer-events-none absolute inset-0 overflow-hidden"
                 aria-hidden="true"
               >
-                <div className="absolute inset-0 bg-[url('/image.png')] bg-cover bg-center bg-no-repeat" />
+                <img
+                  src="/image.webp"
+                  alt=""
+                  fetchPriority="high"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                />
               </div>
 
               <img
-                src="/laptopimagewithoutplant.png"
+                src="/laptopimagewithoutplant.webp"
                 alt=""
                 className="pointer-events-none absolute bottom-0 right-0 hidden h-full w-auto max-w-none object-contain object-bottom md:block"
               />
@@ -614,7 +579,7 @@ export default function StudentDashboard() {
                   to={
                     continueCourse
                       ? `/student/courses/${continueCourse.id}`
-                      : "/student/courses"
+                      : "/student/catalogue"
                   }
                   className="mt-6 inline-flex items-center gap-2.5 rounded-lg bg-gradient-to-r from-[#ffdb4d] via-[#ffc21b] to-[#f5a900] px-6 py-3 text-[15px] font-semibold text-[#071d3c] shadow-[0_10px_30px_rgba(255,183,15,0.28)] transition hover:brightness-110"
                 >
@@ -651,7 +616,7 @@ export default function StudentDashboard() {
           </div>
 
           {/* Statistics */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
             {stats.map((stat) => (
               <StatTile key={stat.label} {...stat} />
             ))}
@@ -678,78 +643,67 @@ export default function StudentDashboard() {
                 </Link>
               </div>
 
-              {continueCourse ? (
-                <div className="mt-4 flex flex-1 items-center rounded-2xl border border-[#e9f0f9] bg-white p-4">
-                  <div className="grid w-full gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
-                    <div className="aspect-square w-full max-w-[180px] overflow-hidden rounded-xl">
-                      <CourseArtwork course={continueCourse} />
-                    </div>
+              {coursesLoading ? (
+                <div className="mt-4 h-40 animate-pulse rounded-xl bg-[#f1f6fc]" />
+              ) : courses.length ? (
+                <ul aria-label="Enrolled courses" className="mt-4 space-y-3">
+                  {recentCourses.slice(0, 2).map((course) => {
+                    const progressPercent = Math.min(
+                      100,
+                      Math.max(0, Number(course.progressPercent) || 0)
+                    );
+                    const next = nextClassSummary(
+                      course,
+                      progressByCourse.get(course.id)?.nextLesson
+                    );
 
-                    <div className="flex min-w-0 flex-col">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-display text-[21px] font-semibold text-[#0b1c3a]">
-                          {continueCourse.title}
-                        </h3>
-                        <p className="mt-1 text-xs text-[#7b8da6]">
-                          {[
-                            continueCourse.lessonCount
-                              ? `${continueCourse.lessonCount} lessons`
-                              : null,
-                            continueCourse.assessmentCount
-                              ? `${continueCourse.assessmentCount} assessment${
-                                  Number(continueCourse.assessmentCount) === 1
-                                    ? ""
-                                    : "s"
-                                }`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-
-                      <div className="mt-4">
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#e9eef5]">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#2f80ed] to-[#4da3ff] transition-[width] duration-500"
-                            style={{ width: `${courseProgress}%` }}
-                          />
+                    return (
+                      <li
+                        key={course.id}
+                        className="flex min-w-0 items-center gap-3 rounded-xl border border-[#e9f0f9] bg-white p-3 sm:gap-4 sm:p-4"
+                      >
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg sm:h-20 sm:w-20">
+                          <CourseArtwork course={course} />
                         </div>
-                        <div className="mt-2 flex items-center justify-end text-[11px] font-medium text-[#3b4d66]">
-                          <span>{courseProgress}% complete</span>
-                        </div>
-                      </div>
-
-                      <div className="mt-auto border-t border-[#eef3fa] pt-4">
-                        <div className="flex flex-wrap items-end justify-between gap-3">
-                          <div className="flex min-w-0 items-start gap-2.5">
-                            <CalendarDays
-                              size={17}
-                              className="mt-0.5 shrink-0 text-[#4b5f79]"
-                              aria-hidden="true"
-                            />
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-medium text-[#7b8da6]">
-                                {nextClass.label}
-                              </p>
-                              <p className="mt-0.5 truncate text-[13px] font-medium text-[#1f3550]">
-                                {nextClass.detail}
-                              </p>
-                            </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                            <h3 className="min-w-0 flex-1 truncate font-display text-sm font-semibold text-[#0b1c3a] sm:text-base">
+                              {course.title}
+                            </h3>
+                            <span className="shrink-0 text-[11px] font-medium text-[#3b4d66]">
+                              {Math.round(progressPercent)}%
+                            </span>
                           </div>
-
-                          <Link
-                            to={`/student/courses/${continueCourse.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2f80ed] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(47,128,237,0.25)] transition hover:bg-[#1f6fd6]"
-                          >
-                            Continue
-                            <ArrowRight size={15} aria-hidden="true" />
-                          </Link>
+                          <p className="mt-1 truncate text-xs text-[#7b8da6]">
+                            {next.label}: {next.detail}
+                          </p>
+                          <div className="mt-2 flex items-center gap-3">
+                            <div
+                              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#e9eef5]"
+                              role="progressbar"
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={Math.round(progressPercent)}
+                              aria-label={`${course.title} progress`}
+                            >
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#2f80ed] to-[#4da3ff]"
+                                style={{ width: `${progressPercent}%` }}
+                              />
+                            </div>
+                            <Link
+                              to={`/student/courses/${course.id}`}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#2f80ed] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#1f6fd6]"
+                            >
+                              Continue
+                              <ArrowRight size={14} aria-hidden="true" />
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
                 <div className="mt-6 rounded-xl border border-dashed border-[#dbe6f4] bg-[#f8fbff] px-5 py-8 text-center">
                   <BookOpen
@@ -758,20 +712,16 @@ export default function StudentDashboard() {
                     aria-hidden="true"
                   />
                   <p className="mt-2 text-sm font-medium text-[#0b1c3a]">
-                    {listQueryActive
-                      ? "No courses match your search"
-                      : "You are not enrolled in a course yet"}
+                    You are not enrolled in a course yet
                   </p>
                   <p className="mt-1 text-xs text-[#7b8da6]">
-                    {listQueryActive
-                      ? "Try another title or clear the search field."
-                      : "Browse the catalogue to start your first course."}
+                    Browse All Courses to start your first course.
                   </p>
                   <Link
-                    to="/student/courses"
+                    to="/student/catalogue"
                     className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#2f80ed] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f6fd6]"
                   >
-                    Browse courses
+                    All Courses
                     <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </div>
@@ -794,13 +744,18 @@ export default function StudentDashboard() {
                   </Link>
                 </div>
 
-                {visibleAssignments.length ? (
-                  <ul className="mt-2 divide-y divide-[#eef3fa]">
-                    {visibleAssignments.slice(0, 3).map((assignment) => (
+                {assignmentsLoading ? (
+                  <div className="mt-3 h-28 animate-pulse rounded-xl bg-[#f1f6fc]" />
+                ) : visibleAssignments.length ? (
+                  <ul
+                    aria-label="Pending assignments"
+                    className="mt-2 divide-y divide-[#eef3fa]"
+                  >
+                    {visibleAssignments.map((assignment) => (
                       <li key={assignment.id}>
                         <Link
                           to={`/student/assignments/${assignment.id}`}
-                          className="flex items-center gap-3 py-3 transition hover:opacity-80"
+                          className="flex min-w-0 flex-wrap items-center gap-2.5 py-3 transition hover:opacity-80 sm:flex-nowrap sm:gap-3"
                         >
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef4ff] text-[#2f80ed]">
                             <ClipboardCheck
@@ -808,10 +763,10 @@ export default function StudentDashboard() {
                               aria-hidden="true"
                             />
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#26364d]">
+                          <span className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] truncate text-sm font-medium text-[#26364d] sm:basis-auto">
                             {assignment.title}
                           </span>
-                          <span className="shrink-0 rounded-full bg-[#fff1e0] px-2.5 py-1 text-[11px] font-medium text-[#c26b0b]">
+                          <span className="ml-[3.1rem] shrink-0 rounded-full bg-[#fff1e0] px-2.5 py-1 text-[11px] font-medium text-[#c26b0b] sm:ml-0">
                             {formatDue(assignment.dueAt)}
                           </span>
                           <ChevronRight
@@ -825,9 +780,7 @@ export default function StudentDashboard() {
                   </ul>
                 ) : (
                   <p className="mt-4 rounded-xl bg-[#f8fbff] px-4 py-5 text-center text-xs text-[#7b8da6]">
-                    {listQueryActive
-                      ? "No assignments match your search."
-                      : "You are all caught up. No assignments are waiting."}
+                    You are all caught up. No assignments are waiting.
                   </p>
                 )}
               </section>
@@ -865,7 +818,6 @@ export default function StudentDashboard() {
             </div>
           </div>
         </div>
-      ) : null}
     </DashboardLayout>
   );
 }

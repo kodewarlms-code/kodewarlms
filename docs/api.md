@@ -24,7 +24,11 @@ counts and whether that student is enrolled.
 
 ### `GET /api/courses/mine`
 
-Lists the signed-in student's published enrolled courses.
+Lists the signed-in student's published enrolled courses. Each course includes
+`lastOpenedAt`, updated whenever the student opens the course, and
+`lastActivityAt`, the most recent lesson completion, assessment attempt, or
+assignment submission timestamp. These values are `null` when no matching
+activity has been recorded.
 
 - **Auth:** student
 - **Status:** `200 OK`
@@ -461,7 +465,7 @@ Routes marked **admin** require `admin`. Students always receive `403`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/manage/uploads/image` | Upload a JPEG, PNG, GIF or WebP course image as multipart field `file`. Returns a stable B2 URL for `thumbnailUrl` and a temporary preview URL. |
+| `POST` | `/api/manage/uploads/image` | Upload a JPEG, PNG, GIF or WebP course image as multipart field `file`. Animated GIFs are flattened to their final frame as PNG. Existing B2 GIF thumbnails are converted the first time a course is loaded. Returns a stable B2 URL for `thumbnailUrl` and a temporary preview URL. |
 | `POST` | `/api/manage/uploads/video` | Compress an MP4, MOV or WebM lesson video to MP4 before storing it in B2. Returns a stable B2 URL for `videoUrl`, a temporary preview URL and the original/compressed sizes; save the lesson with `videoProvider: "backblaze"`. |
 
 Both endpoints require a signed-in trainer or admin and use the B2 bucket

@@ -7,6 +7,7 @@ import {
   findPublishedCourse,
   listEnrolledCoursesForStudent,
   listPublishedCoursesForStudent,
+  markCourseOpened,
 } from "../models/course.model.js";
 import { getCourseProgress } from "../services/progress.service.js";
 import {
@@ -29,7 +30,7 @@ export const getCourseCatalogue = asyncHandler(async (req, res) => {
 
 export const getMyCourses = asyncHandler(async (req, res) => {
   const courses = await signCourseThumbnails(
-    await listEnrolledCoursesForStudent(req.user.id)
+    await listEnrolledCoursesForStudent(req.user.id, { includeActivity: true })
   );
 
   res.status(200).json({
@@ -47,6 +48,7 @@ export const getCourseDetails = asyncHandler(async (req, res) => {
     throw ApiError.notFound("The course was not found or you are not enrolled.");
   }
 
+  await markCourseOpened(courseId, req.user.id);
   const progress = await getCourseProgress(courseId, req.user.id);
   const courseWithThumbnail = await signCourseThumbnail(course);
   const modules = await signModuleVideos(progress.modules);

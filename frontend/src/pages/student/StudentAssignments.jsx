@@ -227,7 +227,7 @@ function AssignmentsHero() {
   return (
     <section className="relative h-[220px] overflow-hidden px-1 pt-5 sm:px-0 sm:pt-6">
       <img
-        src="/assignment-hero.png"
+        src="/assignment-hero.webp"
         alt="Laptop showing a completed assignment checklist beside a stack of books on a glowing rock"
         className="pointer-events-none absolute bottom-0 left-3/4 hidden w-[40%] max-w-[320px] -translate-x-1/2 object-contain object-bottom drop-shadow-[0_20px_34px_rgba(15,42,80,0.16)] md:block"
       />
@@ -308,14 +308,6 @@ export default function StudentAssignments() {
     return [...map.values()];
   }, [assignments]);
 
-  const pendingCount = useMemo(
-    () =>
-      assignments?.filter(
-        (assignment) => assignment.isUnlocked && !assignment.submission
-      ).length || 0,
-    [assignments]
-  );
-
   const assignmentTotal = summary?.total ?? assignments?.length ?? 0;
 
   const summaryCards = (
@@ -380,7 +372,7 @@ export default function StudentAssignments() {
           <>
             {summaryCards}
 
-            {assignments.length ? (
+            {groups.length ? (
               <div id="assignment-list" className="space-y-4">
                 {groups.map((group) => (
                   <section
@@ -428,10 +420,10 @@ export default function StudentAssignments() {
                 description="Assignments appear here when a course you are enrolled in has a published task."
                 action={
                   <Link
-                    to="/student/courses"
+                    to="/student/catalogue"
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2f80ed] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(47,128,237,0.24)] transition hover:bg-[#1f6fd6]"
                   >
-                    Browse my courses
+                    All Courses
                     <ArrowUpRight size={15} aria-hidden="true" />
                   </Link>
                 }

@@ -286,6 +286,9 @@ export default function StudentCourseDetail() {
             <img
               src={course.thumbnailUrl}
               alt=""
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
               className="mb-5 h-44 w-full rounded-xl border border-[#d6e0ed] object-cover shadow-sm sm:h-56"
               onError={(event) => {
                 event.currentTarget.style.display = "none";

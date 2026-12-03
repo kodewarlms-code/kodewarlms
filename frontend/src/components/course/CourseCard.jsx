@@ -24,6 +24,7 @@ export default function CourseCard({
   showProgress = true,
   actionDisabled = false,
   actionLoading = false,
+  showEnrollmentStatus = false,
   light = false,
 }) {
   const {
@@ -61,7 +62,11 @@ export default function CourseCard({
             dot
             light={light}
           >
-            {isEnrolled ? status : "Available"}
+            {isEnrolled
+              ? showEnrollmentStatus
+                ? "Already enrolled"
+                : status
+              : "Available"}
           </Badge>
         </div>
       </div>
@@ -128,9 +133,11 @@ export default function CourseCard({
             }
           >
             {isEnrolled
-              ? progress > 0
-                ? "Continue learning"
-                : "Open course"
+              ? showEnrollmentStatus
+                ? "Open course"
+                : progress > 0
+                  ? "Continue learning"
+                  : "Open course"
               : "Enrol in course"}
           </Button>
         </div>

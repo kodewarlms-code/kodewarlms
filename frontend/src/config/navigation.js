@@ -25,6 +25,12 @@ const studentNavigation = [
     label: "My Courses",
     to: "/student/courses",
     icon: BookOpen,
+    end: true,
+  },
+  {
+    label: "All Courses",
+    to: "/student/catalogue",
+    icon: BookOpenCheck,
   },
   {
     label: "Assignments",

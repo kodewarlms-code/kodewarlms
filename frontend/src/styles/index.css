@@ -113,6 +113,10 @@
     overflow-x: clip;
   }
 
+  .dashboard-shell :is(h1, h2, h3, p, a, dd) {
+    overflow-wrap: anywhere;
+  }
+
   .student-font-poppins,
   .student-font-poppins * {
     font-family: var(--font-poppins) !important;
@@ -159,7 +163,7 @@
   /* Login showcase palette: white, navy, blue, and gold. */
   .auth-scene {
     background-color: #071d3c;
-    background-image: url("/login-background.png");
+    background-image: url("/login-background.webp");
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -221,7 +225,7 @@
   }
 
   .student-overview-sidebar {
-    background-image: url("/studentoverviewleftpanelbg.png");
+    background-image: url("/studentoverviewleftpanelbg.webp");
   }
 
   /* Navy workspace canvas shared by every signed-in page. */
@@ -242,11 +246,10 @@
   }
 
   .student-image-background {
-    background-image: url("/login-background.png");
-    background-position: center;
+    background-image: url("/login-background.webp");
+    background-position: center top;
     background-repeat: no-repeat;
     background-size: cover;
-    background-attachment: fixed;
   }
 
   /* Glass panel using the same navy gradient and rim as the login card. */
@@ -410,6 +413,12 @@
 
   .animate-toast-in {
     animation: toast-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@media (max-width: 767px) {
+  body {
+    background-attachment: scroll;
   }
 }
 
