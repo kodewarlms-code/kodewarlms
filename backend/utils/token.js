@@ -13,10 +13,12 @@ export const AUTH_COOKIE_NAME = "kodewar_auth";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function cookieOptions() {
+  const isProduction = env.nodeEnv === "production";
+
   return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: env.nodeEnv === "production",
+    sameSite: isProduction ? "none" : "lax",
+    secure: isProduction,
     path: "/",
   };
 }
