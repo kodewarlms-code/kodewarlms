@@ -93,4 +93,4 @@ if (env.serveFrontend) {
 app.use(notFound);
 app.use(errorHandler);
 
-
+export default app;
